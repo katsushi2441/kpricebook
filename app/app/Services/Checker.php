@@ -104,6 +104,6 @@ class Checker
         foreach ($out as $r) {
             $count[$r['kind']] = ($count[$r['kind']] ?? 0) + 1;
         }
-        return ['price_list' => $pl->title, 'min_list' => $minList, 'items' => count($items), 'listings' => $listings->count(), 'proposals' => $count];
+        return ['price_lists' => $maker->priceLists()->count(), 'min_list' => $minList, 'items' => count($items), 'listings' => $listings->count(), 'proposals' => $count];
     }
 }

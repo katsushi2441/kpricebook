@@ -80,7 +80,9 @@ class MakerResource extends Resource
                 TextColumn::make('code')->label('記号')->badge(),
                 TextColumn::make('formula')->label('売価の式')->state(fn (Maker $r) => $r->formulaText())->wrap(),
                 TextColumn::make('rate_classes_count')->label('区分')->counts('rateClasses'),
-                TextColumn::make('current')->label('いまの価格表')->state(fn (Maker $r) => ($l = $r->currentList()) ? $l->title.'（'.number_format($l->item_count).'行）' : '—')->wrap(),
+                TextColumn::make('current')->label('価格表')->state(fn (Maker $r) => $r->priceLists()->orderBy('effective_on')->orderBy('id')->get()
+                    ->map(fn ($l) => $l->title.'（'.number_format($l->item_count).'行）')->implode(' ＋ ') ?: '—')
+                    ->description(fn (Maker $r) => ($n = count($r->currentItems())) ? '合わせて '.number_format($n).' 品番' : null)->wrap(),
                 TextColumn::make('listings_count')->label('掲載')->counts('listings')->numeric(),
             ])
             ->recordActions([
