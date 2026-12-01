@@ -42,8 +42,7 @@ class Tools
 
     private static function item(Maker $m, string $code): ?PriceListItem
     {
-        $pl = $m->currentList();
-        return $pl ? $pl->items()->where('code', $code)->first() : null;
+        return $m->currentItems()[$code] ?? null;
     }
 
     public static function call(string $name, array $a, string $client): array

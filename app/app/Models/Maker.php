@@ -31,6 +31,22 @@ class Maker extends Model
         return $this->priceLists()->orderByDesc('effective_on')->orderByDesc('id')->first();
     }
 
+    /**
+     * いまの価格表の行（品番 → 行）。価格表が複数あれば、どれかに載っている品番はすべて入れ、
+     * 同じ品番は適用日の新しい価格表の行を使う（部品の価格表＋公式サイト・カタログで確かめた機械、のように足していける）。
+     */
+    public function currentItems(): array
+    {
+        $out = [];
+        $lists = $this->priceLists()->orderBy('effective_on')->orderBy('id')->pluck('id');
+        foreach ($lists as $id) {
+            foreach (PriceListItem::where('price_list_id', $id)->get() as $i) {
+                $out[$i->code] = $i;
+            }
+        }
+        return $out;
+    }
+
     /** 区分 → 掛け率 */
     public function rateMap(): array
     {
