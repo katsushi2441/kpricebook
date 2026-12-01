@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * 点検（2026-12-01）。メーカーのいまの価格表と、自社の掲載を突き合わせて、値付けの案（下書き）を作る。
- *   new          価格表にあって掲載していない（定価が min_list 以上）
+ *   new          価格表にあって掲載していない（定価が min_list 以上。取り下げると決めて反映した品番は除く）
  *   reprice      売価が式より tolerance 以上安い（flag_above のメーカーは高い方も。固定した商品は除く）
  *   hide_list    定価を出しているのに、売価（税込）が定価以上
  *   discontinued 掲載しているのに、いまの価格表に無い
@@ -40,8 +40,12 @@ class Checker
             $out[] = $r + ['maker_id' => $maker->id, 'status' => 'draft', 'created_by' => self::BY, 'created_at' => now(), 'updated_at' => now()];
         };
         $listings = Listing::where('maker_id', $maker->id)->get()->keyBy('code');
+        // 取り下げると決めて反映した品番（価格表に無い・重複を書き出し済み）は、価格表に残っていても「載せる」に出さない
+        // （2026-12-01 RG-1 を公式で廃番として取り下げたのに、2025年11月の価格表に残っていて「未掲載」に出ていた）
+        $retired = Proposal::where('maker_id', $maker->id)->whereIn('kind', ['discontinued', 'duplicate'])
+            ->whereIn('status', ['approved', 'exported'])->pluck('code')->flip()->all();
         foreach ($items as $code => $i) {
-            if (isset($listings[$code]) || $i->cost === null || ($i->list_price ?? 0) < $minList) {
+            if (isset($listings[$code]) || isset($retired[$code]) || $i->cost === null || ($i->list_price ?? 0) < $minList) {
                 continue;
             }
             $price = $p->price($i->cost);
