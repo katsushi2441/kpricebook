@@ -47,6 +47,31 @@ class Maker extends Model
         return $out;
     }
 
+    /**
+     * いまの価格表の行を、品番と照合用の型式の両方から引けるようにしたもの。
+     * 価格表を適用日の古い順に重ね、品番でも照合用の型式でも、新しい価格表の行が勝つ。
+     */
+    public function itemIndex(): array
+    {
+        $by = [];
+        foreach ($this->priceLists()->orderBy('effective_on')->orderBy('id')->pluck('id') as $id) {
+            foreach (PriceListItem::where('price_list_id', $id)->get() as $i) {
+                $by[$i->code] = $i;
+                if ($i->alias !== null && $i->alias !== '') {
+                    $by[$i->alias] = $i;
+                }
+            }
+        }
+        return $by;
+    }
+
+    /** 通販サイトの型番の頭の記号（prefixes があればそれ、無ければ code） */
+    public function prefixList(): array
+    {
+        $p = array_values(array_filter(array_map('trim', explode(',', (string) $this->prefixes))));
+        return $p ?: [$this->code];
+    }
+
     /** 区分 → 掛け率 */
     public function rateMap(): array
     {

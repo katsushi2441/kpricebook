@@ -30,6 +30,7 @@ class Checker
         $minList = max($minList, (int) $maker->min_list);
         $p = new Pricer($maker);
         $items = $maker->currentItems();   // 価格表が複数あれば合わせる（同じ品番は新しい価格表の行）
+        $index = $maker->itemIndex();      // 掲載とつなぐときは、品番か照合用の型式で引く
         $decided = Proposal::where('maker_id', $maker->id)->whereIn('status', ['approved', 'rejected', 'exported'])
             ->get(['code', 'kind', 'proposed_price'])->mapWithKeys(fn ($x) => [$x->code.'|'.$x->kind.'|'.$x->proposed_price => true])->all();
         $out = [];
@@ -45,7 +46,8 @@ class Checker
         $retired = Proposal::where('maker_id', $maker->id)->whereIn('kind', ['discontinued', 'duplicate'])
             ->whereIn('status', ['approved', 'exported'])->pluck('code')->flip()->all();
         foreach ($items as $code => $i) {
-            if (isset($listings[$code]) || isset($retired[$code]) || $i->cost === null || ($i->list_price ?? 0) < $minList) {
+            $listedAs = isset($listings[$code]) || ($i->alias && isset($listings[$i->alias]));
+            if ($listedAs || isset($retired[$code]) || ($i->alias && isset($retired[$i->alias])) || $i->cost === null || ($i->list_price ?? 0) < $minList) {
                 continue;
             }
             $price = $p->price($i->cost);
@@ -58,7 +60,7 @@ class Checker
                 $add(['code' => $code, 'name' => $l->name, 'listing_id' => $l->id, 'kind' => 'duplicate', 'current_price' => $l->price,
                     'reason' => '同じ品番の商品が通販サイトにほかにもある（商品番号 '.$l->store_ref.':'.$l->price.' のほかに '.$l->dup_refs.'＝商品番号:売価）。片方を取り下げる']);
             }
-            $i = $items[$code] ?? null;
+            $i = $index[$code] ?? null;
             if (! $i) {
                 $add(['code' => $code, 'name' => $l->name, 'listing_id' => $l->id, 'kind' => 'discontinued', 'current_price' => $l->price,
                     'reason' => 'いまの価格表（'.$maker->priceLists()->pluck('title')->implode('・').'）のどれにも品番が無い。廃番か品番の変更を確かめる']);

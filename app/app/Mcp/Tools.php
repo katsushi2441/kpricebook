@@ -42,7 +42,7 @@ class Tools
 
     private static function item(Maker $m, string $code): ?PriceListItem
     {
-        return $m->currentItems()[$code] ?? null;
+        return $m->itemIndex()[$code] ?? null;
     }
 
     public static function call(string $name, array $a, string $client): array
