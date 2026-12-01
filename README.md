@@ -30,7 +30,13 @@ php artisan kpricebook:import SWA 価格表.xlsx --title="2025年11月 新価格
 php artisan kpricebook:sync-kvcart          # 通販サイト（kvcart）の掲載を読む（KPRICEBOOK_KVCART_DB）
 php artisan kpricebook:benchmarks 相場.csv  # 他店の相場（1列目 商品番号か「記号-品番」、2列目 税込）
 php artisan kpricebook:check [SWA]          # 点検して値付けの案を作る
+php artisan kpricebook:record-applied 反映.json  # 通販サイトに反映した変更を「書き出し済み」の案として記録（何度流しても二重にならない）
 ```
+
+## 反映したら必ず記録する
+
+通販サイト（kvcart）の値段・定価・掲載を変えたら、点検の案を経ていない変更も `kpricebook:record-applied` で記録する（品番・案の種類・いまの売価・新しい売価・理由・だれの指示か）。
+点検は「点検が作った下書き」を作り直すので、反映済みにしないまま点検を流すと記録が消える。案を反映済みにするときに tinker の1行で書くと引用符で壊れやすい（2026-12-01 に失敗して記録が抜けた）ので、JSON のファイルで渡す。
 
 ## 置き方（heteml）
 
@@ -50,4 +56,5 @@ claude mcp add kpricebook -s user -- php /home/kojima/work/kpricebook/mcp/kprice
 ## いまのデータ（2026-12-01）
 
 - 精和産業（SWA）: 式 仕切×1.09＋1,000円・ずれ 0%・載せる品は定価2,000円以上。価格表「2025年11月 新価格リスト rev5」5,915行（シート date）。掲載 3,936品
-- 初回の点検: 未掲載 1（RG-1・12/1 に取り扱い終了）・式より安い 15・定価超え 765・価格表に無い 320
+- 12/1 の反映をすべて記録済み: 式に合わせる 964・未掲載を載せる 865・定価を出さない 765・取り下げ 227・重複 5。残る下書きは 未掲載 1（RG-1）・価格表に無い 77（公式でも決めきれない品。精和には問い合わせない）
+- 2つ目の価格表「公式サイト・総合カタログで確認（機械・各種）」18行
