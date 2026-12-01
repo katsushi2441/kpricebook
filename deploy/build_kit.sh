@@ -2,7 +2,8 @@
 # 配布用の zip（kappstore で売るもの）を作る（2026-12-01・Kurage BI Base と同じ形）。
 #   outputs/kpricebook-kit-YYYYMMDD.zip  … app/（vendor は本番用だけ・画面の css と js 入り）・mcp/・demo/（見本の価格表 CSV）・INSTALL.md・LICENSE
 # .env・データベース・ログ・テストは入れない。composer は Docker の composer:2 で動かす（PHP 8.3 に固定した platform のまま）。
-# 配布物には当社の売価の式・仕入先の名前・当社のサーバーの場所を残さない（下の「配布用に置き換える」で既定値と例を差し替え、最後に grep で確かめる）。
+# 配布物に社内の情報を残さない（下の「配布用に置き換える」で初期値と例を差し替え、最後に grep で確かめる）。
+# 確かめる言葉の一覧は公開しないので kpricebook-sales/kit_forbidden.txt（手元だけのリポジトリ・1行1つの正規表現）に置く。
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STAMP=$(date +%Y%m%d)
@@ -17,33 +18,35 @@ rsync -a --exclude '.env' --exclude 'vendor' --exclude 'node_modules' --exclude 
 # storage の空のフォルダの .gitignore は残す（無いと Laravel が書き込めない）
 for d in storage/app/private storage/logs; do mkdir -p "$KIT/app/$d"; cp "$ROOT/app/$d/.gitignore" "$KIT/app/$d/" 2>/dev/null || true; done
 
-# 配布用に置き換える（当社の値付けの既定値・仕入先の例・サーバーの場所）
+# 配布用に置き換える（メーカーを足したときの初期値・品番の例・作業メモ・サーバーの場所）。
+# 置き換えは形で探す（このファイルにも、元の値や仕入先の名前は書かない）。
 python3 - "$KIT" <<'PY'
 import pathlib, re, sys
 kit = pathlib.Path(sys.argv[1])
 def sub(rel, pairs):
     p = kit / rel; s = p.read_text(encoding='utf-8')
-    for a, b in pairs:
-        assert a in s, (rel, a)
-        s = s.replace(a, b)
+    for pat, rep in pairs:
+        s2, n = re.subn(pat, rep, s)
+        assert n, (rel, pat)
+        s = s2
     p.write_text(s, encoding='utf-8')
-# 売価の式の既定値（メーカーを足したときの初期値）は、どこの会社の値付けでもない見本の値にする
-sub('app/app/Models/Maker.php', [("'mult' => 1.09, 'add_amount' => 1500", "'mult' => 1.2, 'add_amount' => 0"), ("'ship_cost' => 1500,", "'ship_cost' => 0,")])
-sub('app/app/Filament/Resources/Makers/MakerResource.php', [("->default(1.09)", "->default(1.2)"), ("->label('足す額（円）')->numeric()->default(1500)", "->label('足す額（円）')->numeric()->default(0)"),
-    ("->label('送料（円・1件）')->numeric()->default(1500)", "->label('送料（円・1件）')->numeric()->default(0)"), ('SWA-221640 の SWA', 'ABC-1001 の ABC'), ('KYS,KYS15,KYS16,KNM', 'ABC,ABC2,XYZ')])
-sub('app/database/migrations/2026_12_01_001000_create_pricebook_tables.php', [("->default(1.09);", "->default(1.2);"), ("$t->integer('add_amount')->default(1500);", "$t->integer('add_amount')->default(0);"),
-    ("$t->integer('ship_cost')->default(1500);", "$t->integer('ship_cost')->default(0);"), ('SWA など', 'ABC など')])
-sub('app/database/migrations/2026_12_01_004000_add_alias_and_prefixes.php', [('（2026-12-01 岸保）', '（2026-12-01）'), ('KYS,KYS15,KYS16,KNM', 'ABC,ABC2,XYZ')])
-sub('app/app/Services/KvcartSync.php', [('SWA-221640 → 精和産業の 221640', 'ABC-1001 → 記号 ABC のメーカーの 1001'), ('（岸保: KYS・KYS15・KYS16・KNM）', '')])
-sub('app/app/Console/Commands/ImportPriceList.php', [('SWA など', 'ABC など')])
-sub('app/app/Console/Commands/RecordApplied.php', [('"maker":"SWA","code":"221640"', '"maker":"ABC","code":"1001"')])
-sub('app/app/Mcp/Tools.php', [('SWA など', 'ABC など')])
-sub('app/app/Mcp/Server.php', [('当社の Claude Code はこちらを使う', 'SSH が使えるサーバーではこちらがおすすめ')])
-sub('app/app/Console/Commands/McpCall.php', [('heteml に SSH で入って', 'サーバーに SSH で入って')])
-sub('app/public/.htaccess', [('# Kurage Price Book（https://exbridge.jp/kpricebook/）— 2026-11-28\n# exbridge.jp 全体の CSP は', '# Kurage Price Book\n# サイト全体の CSP が')])
-# 点検の中の当社の作業メモ（品番の例）を外す
-p = kit / 'app/app/Services/Checker.php'; s = p.read_text(encoding='utf-8')
-s2 = re.sub(r"\n\s*// （2026-12-01 RG-1 を公式で廃番として取り下げたのに[^\n]*", '', s); assert s2 != s; p.write_text(s2, encoding='utf-8')
+EX = 'ABC,ABC2,XYZ'
+# 初期値は、どこの会社の値付けでもない見本の値（掛ける数 1.2・足す額 0・送料 0）にする
+sub('app/app/Models/Maker.php', [(r"'mult' => [0-9.]+", "'mult' => 1.2"), (r"'add_amount' => \d+", "'add_amount' => 0"), (r"'ship_cost' => \d+", "'ship_cost' => 0")])
+sub('app/app/Filament/Resources/Makers/MakerResource.php', [(r"(make\('mult'\).*?->default\()[0-9.]+", r"\g<1>1.2"), (r"(make\('add_amount'\).*?->default\()\d+", r"\g<1>0"),
+    (r"(make\('ship_cost'\).*?->default\()\d+", r"\g<1>0"), (r"（[A-Z]+-\d+ の [A-Z]+）", "（ABC-1001 の ABC）"), (r"例: [A-Z0-9,]+", "例: " + EX)])
+sub('app/database/migrations/2026_12_01_001000_create_pricebook_tables.php', [(r"(\('mult', 6, 4\)->default\()[0-9.]+", r"\g<1>1.2"),
+    (r"(\('add_amount'\)->default\()\d+", r"\g<1>0"), (r"(\('ship_cost'\)->default\()\d+", r"\g<1>0"), (r"（[A-Z]+ など）", "（ABC など）")])
+sub('app/database/migrations/2026_12_01_004000_add_alias_and_prefixes.php', [(r"（2026-12-01 [^）]+）", "（2026-12-01）"), (r"（[A-Z0-9,]+ のように", "（" + EX + " のように")])
+sub('app/app/Services/KvcartSync.php', [(r"（例: [A-Z]+-\d+ → [^）]+）", "（例: ABC-1001 → 記号 ABC のメーカーの 1001）"), (r"記号が複数あるメーカー（[^）]+）", "記号が複数あるメーカー")])
+sub('app/app/Console/Commands/ImportPriceList.php', [(r"（[A-Z]+ など）", "（ABC など）")])
+sub('app/app/Console/Commands/RecordApplied.php', [(r'"maker":"[A-Z]+","code":"\d+"', '"maker":"ABC","code":"1001"')])
+sub('app/app/Mcp/Tools.php', [(r"（[A-Z]+ など。", "（ABC など。")])
+sub('app/app/Mcp/Server.php', [(r"当社の Claude Code はこちらを使う", "SSH が使えるサーバーではこちらがおすすめ")])
+sub('app/app/Console/Commands/McpCall.php', [(r"heteml に SSH で入って", "サーバーに SSH で入って")])
+sub('app/public/.htaccess', [(r"# Kurage Price Book（https://[^）]+）— [0-9-]+\n# [a-z.]+ 全体の CSP は", "# Kurage Price Book\n# サイト全体の CSP が")])
+# 点検の中の作業メモ（日付つきの括弧書き）を外す
+sub('app/app/Services/Checker.php', [(r"\n\s*// （2026-12-01 [^\n]*", "")])
 PY
 
 docker run --rm -u "$(id -u)" -e HOME=/tmp -e COMPOSER_HOME=/tmp/composer -v "$KIT/app:/app" -w /app composer:2 \
@@ -73,10 +76,11 @@ PY
 mkdir -p "$KIT/demo"; cp "$ROOT/demo/img/sample_kurage_koki_202701.csv" "$KIT/demo/"
 cp "$ROOT/INSTALL.md" "$ROOT/LICENSE" "$KIT/"
 
-# 確かめる: 当社の式・仕入先・サーバーの場所・秘密が残っていないこと（vendor は除く）
-if grep -rn -I -E "1\.09|1\.08|1,500|1500|精和|岸保|ホーヨー|SWA|KYS|KNM|exdirect|X-Direct|heteml|192\.168|/home/kojima|/home/users|aixec|HETEML_SSH_PASS=.|//exbridge\.jp/kpricebook" \
-     "$KIT" --exclude-dir=vendor --exclude-dir=css --exclude-dir=js --exclude-dir=fonts --exclude='*.svg' --exclude=welcome.blade.php; then
-  echo "！ 配布物に当社の情報が残っている（上の行）。zip を作らない" >&2; rm -rf "$WORK"; exit 1
+# 確かめる: 社内の情報（kit_forbidden.txt の言葉）・サーバーの場所・秘密が残っていないこと（vendor は除く）
+FORBID="${KPRICEBOOK_KIT_FORBIDDEN:-/home/kojima/work/kpricebook-sales/kit_forbidden.txt}"
+[ -s "$FORBID" ] || { echo "！ $FORBID が無い（配布物を確かめられないので zip を作らない）" >&2; rm -rf "$WORK"; exit 1; }
+if grep -rn -I -E -f "$FORBID" "$KIT" --exclude-dir=vendor --exclude-dir=css --exclude-dir=js --exclude-dir=fonts --exclude='*.svg' --exclude=welcome.blade.php; then
+  echo "！ 配布物に社内の情報が残っている（上の行）。zip を作らない" >&2; rm -rf "$WORK"; exit 1
 fi
 find "$KIT" \( -name '.env' -o -name '*.sqlite' -o -name '*.log' -o -name '*.key' \) | grep . && { echo "！ .env・DB・ログが入っている" >&2; rm -rf "$WORK"; exit 1; } || true
 
