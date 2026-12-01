@@ -11,6 +11,7 @@ use RuntimeException;
 /**
  * 掲載の読み込み: kvcart（Kurage の通販システム）の SQLite を読むだけで開き、表示中の商品をメーカーごとに取り込む（2026-12-01）。
  * 型番（model_number）が「<メーカーの記号>-<品番>」の商品を、そのメーカーの掲載とする（例: SWA-221640 → 精和産業の 221640）。
+ * 記号が複数あるメーカー（岸保: KYS・KYS15・KYS16・KNM）は makers.prefixes に並べる。
  * 消えた商品の掲載は消す（kvcart から読んだものだけ）。
  */
 class KvcartSync
@@ -28,13 +29,14 @@ class KvcartSync
         $st = $pdo->prepare("SELECT id, name, model_number, price, list_price FROM products WHERE hidden = 0 AND model_number LIKE ? ORDER BY id");
         $res = [];
         foreach (Maker::whereNotNull('code')->get() as $m) {
-            $st->execute([$m->code.'-%']);
             $seen = [];
             $dups = [];
             $n = 0;
             DB::beginTransaction();
+            foreach ($m->prefixList() as $pre) {
+            $st->execute([$pre.'-%']);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                $code = substr((string) $r['model_number'], strlen($m->code) + 1);
+                $code = substr((string) $r['model_number'], strlen($pre) + 1);
                 if ($code === '') {
                     continue;
                 }
@@ -50,6 +52,7 @@ class KvcartSync
                     'url' => $base ? $base.'/product/'.$r['id'] : null, 'source' => 'kvcart', 'synced_at' => now(), 'dup_refs' => null,
                 ]);
                 $n++;
+            }
             }
             foreach ($dups as $code => $refs) {
                 Listing::where('maker_id', $m->id)->where('code', $code)->update(['dup_refs' => implode(',', $refs)]);

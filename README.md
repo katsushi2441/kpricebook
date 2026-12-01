@@ -30,8 +30,17 @@ php artisan kpricebook:import SWA 価格表.xlsx --title="2025年11月 新価格
 php artisan kpricebook:sync-kvcart          # 通販サイト（kvcart）の掲載を読む（KPRICEBOOK_KVCART_DB）
 php artisan kpricebook:benchmarks 相場.csv  # 他店の相場（1列目 商品番号か「記号-品番」、2列目 税込）
 php artisan kpricebook:check [SWA]          # 点検して値付けの案を作る
+php artisan kpricebook:lock 固定.json         # 他店に合わせた・別の式で付けた掲載を「固定」（点検で式に戻さない）
 php artisan kpricebook:record-applied 反映.json  # 通販サイトに反映した変更を「書き出し済み」の案として記録（何度流しても二重にならない）
 ```
+
+## 問屋の価格表（岸保）
+
+- 価格表の品番（永久品番）と通販サイトの型番が違うときは、価格表の CSV に「照合用型式」の列を入れる（通販サイトの「記号-」のあと）。点検は品番か照合用型式のどちらかで掲載とつなぐ
+- 価格表に「仕切」の列があれば、仕切の金額をそのまま使う（掛率から計算し直さない）
+- メーカーの「型番の頭の記号（複数）」に KYS,KYS15,KYS16,KNM のように並べる
+- 岸保は2つの価格表: kdbagent の記録（品番ごとの最新の定価・仕入れ値・1,657行）と、Vol.118 のうち X-Direct につながった行（730行）。作り方は kvcart-sales/kishiyasu_kpricebook_20261201/（match.py: 型番＝永久品番・名前の永久品番・カタログ番号・型番＝価格表の型式でつなぎ、名前の中の型式でつないだ品は定価が同じときだけ）
+- ホーヨー（仕切×1.08＋1,200円）と、他店の相場に合わせて下げた品は固定
 
 ## 反映したら必ず記録する
 

@@ -22,6 +22,8 @@ class PriceListImporter
         'list' => ['新定価', 'メーカー希望小売価格', '希望小売価格', '標準価格', '定価', '価格'],
         'class' => ['仕切区分名', '仕切区分', '掛率区分', '区分'],
         'rate' => ['掛け率', '掛率', '仕切率'],
+        'alias' => ['照合用型式'],
+        'cost' => ['仕切価格', '仕切'],
     ];
 
     /** ファイルの行を読む（最初のシートか、名前・番号で選んだシート） */
@@ -171,8 +173,11 @@ class PriceListImporter
             $class = isset($c['class']) ? trim((string) ($r[$c['class']] ?? '')) : null;
             $rate = isset($c['rate']) ? self::num($r[$c['rate']] ?? null) : null;
             $name = isset($c['name']) ? trim(preg_replace('/\s{2,}/u', ' ', mb_convert_kana((string) ($r[$c['name']] ?? ''), 'KVas'))) : null;
-            $items[] = ['code' => $code, 'name' => $name, 'list_price' => (int) round($list), 'rate_class' => $class ?: null,
-                'rate' => $pricer->rateFor($class, $rate), 'cost' => $pricer->cost((int) round($list), $class, $rate)];
+            $costCol = isset($c['cost']) ? self::num($r[$c['cost']] ?? null) : null;   // 仕切の金額があればそのまま使う（掛率から計算し直すと1円ずれることがある）
+            $alias = isset($c['alias']) ? (trim(mb_convert_kana((string) ($r[$c['alias']] ?? ''), 'as')) ?: null) : null;
+            $items[] = ['code' => $code, 'name' => $name, 'alias' => $alias, 'list_price' => (int) round($list), 'rate_class' => $class ?: null,
+                'rate' => $costCol ? round($costCol / $list, 4) : $pricer->rateFor($class, $rate),
+                'cost' => $costCol ? (int) round($costCol) : $pricer->cost((int) round($list), $class, $rate)];
         }
         if (! $items) {
             throw new RuntimeException('取り込める行がありません');

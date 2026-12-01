@@ -44,6 +44,8 @@ class MakerResource extends Resource
                 TextInput::make('code')->label('記号')->required()->unique(ignoreRecord: true)
                     ->helperText('通販サイトの型番の頭に付ける記号（SWA-221640 の SWA）'),
                 TextInput::make('supplier')->label('仕入先')->helperText('メーカーと別の問屋から仕入れるとき'),
+                TextInput::make('prefixes')->label('型番の頭の記号（複数）')->columnSpanFull()
+                    ->helperText('通販サイトの型番の頭の記号が複数あるとき、カンマで並べる（例: KYS,KYS15,KYS16,KNM）。空なら上の記号だけ'),
             ]),
             Section::make('売価の式')->columns(3)->schema([
                 Select::make('list_tax')->label('価格表の定価')->options(['excl' => '税抜', 'incl' => '税込'])->default('excl')->required(),
