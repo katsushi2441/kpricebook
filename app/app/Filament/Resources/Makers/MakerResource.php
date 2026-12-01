@@ -42,7 +42,7 @@ class MakerResource extends Resource
             Section::make('メーカー')->columns(3)->schema([
                 TextInput::make('name')->label('メーカー名')->required(),
                 TextInput::make('code')->label('記号')->required()->unique(ignoreRecord: true)
-                    ->helperText('通販サイトの型番の頭に付ける記号（ABC-221640 の ABC）'),
+                    ->helperText('通販サイトの型番の頭に付ける記号（ABC-12345 の ABC）'),
                 TextInput::make('supplier')->label('仕入先')->helperText('メーカーと別の問屋から仕入れるとき'),
                 TextInput::make('prefixes')->label('型番の頭の記号（複数）')->columnSpanFull()
                     ->helperText('通販サイトの型番の頭の記号が複数あるとき、カンマで並べる（例: AB,AB15,AB16,CD）。空なら上の記号だけ'),
