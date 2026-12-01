@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Listing;
+use App\Models\Maker;
+use App\Models\Proposal;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * 点検（2026-12-01）。メーカーのいまの価格表と、自社の掲載を突き合わせて、値付けの案（下書き）を作る。
+ *   new          価格表にあって掲載していない（定価が min_list 以上）
+ *   reprice      売価が式より tolerance 以上安い（flag_above のメーカーは高い方も。固定した商品は除く）
+ *   hide_list    定価を出しているのに、売価（税込）が定価以上
+ *   discontinued 掲載しているのに、いまの価格表に無い
+ *   benchmark    他店の相場より高く、利益率の下限を守ったまま相場の1円下にできる
+ * やり直すたびに、そのメーカーの点検の下書きは作り直す（承認・見送りにしたものは残す）。
+ */
+class Checker
+{
+    public const BY = '点検';
+
+    public static function run(Maker $maker, int $minList = 0): array
+    {
+        $pl = $maker->currentList();
+        if (! $pl) {
+            return ['error' => '価格表がありません'];
+        }
+        $minList = max($minList, (int) $maker->min_list);
+        $p = new Pricer($maker);
+        $items = [];
+        foreach ($pl->items()->get() as $i) {
+            $items[$i->code] = $i;
+        }
+        $decided = Proposal::where('maker_id', $maker->id)->whereIn('status', ['approved', 'rejected', 'exported'])
+            ->get(['code', 'kind', 'proposed_price'])->mapWithKeys(fn ($x) => [$x->code.'|'.$x->kind.'|'.$x->proposed_price => true])->all();
+        $out = [];
+        $add = function (array $r) use (&$out, $decided, $maker) {
+            if (isset($decided[$r['code'].'|'.$r['kind'].'|'.($r['proposed_price'] ?? '')])) {
+                return;   // 同じ案を承認・見送りにしてある
+            }
+            $out[] = $r + ['maker_id' => $maker->id, 'status' => 'draft', 'created_by' => self::BY, 'created_at' => now(), 'updated_at' => now()];
+        };
+        $listings = Listing::where('maker_id', $maker->id)->get()->keyBy('code');
+        foreach ($items as $code => $i) {
+            if (isset($listings[$code]) || $i->cost === null || ($i->list_price ?? 0) < $minList) {
+                continue;
+            }
+            $price = $p->price($i->cost);
+            $add(['code' => $code, 'name' => $i->name, 'price_list_item_id' => $i->id, 'kind' => 'new', 'proposed_price' => $price,
+                'cost' => $i->cost, 'list_price' => $i->list_price, 'hide_list' => $p->hideList($price, $i->list_price),
+                'reason' => '価格表にあって掲載していない。'.$maker->formulaText()]);
+        }
+        foreach ($listings as $code => $l) {
+            $i = $items[$code] ?? null;
+            if (! $i) {
+                $add(['code' => $code, 'name' => $l->name, 'listing_id' => $l->id, 'kind' => 'discontinued', 'current_price' => $l->price,
+                    'reason' => 'いまの価格表（'.$pl->title.'）に品番が無い。廃番か品番の変更を確かめる']);
+                continue;
+            }
+            if ($i->cost === null || $l->price === null) {
+                continue;
+            }
+            $f = $p->price($i->cost);
+            $base = ['code' => $code, 'name' => $l->name, 'listing_id' => $l->id, 'price_list_item_id' => $i->id,
+                'current_price' => $l->price, 'cost' => $i->cost, 'list_price' => $i->list_price];
+            $gap = ($l->price - $f) / max(1, $f);
+            if (! $l->locked && ($gap < -(float) $maker->tolerance || ($maker->flag_above && $gap > (float) $maker->tolerance))) {
+                $add($base + ['kind' => 'reprice', 'proposed_price' => $f, 'hide_list' => $p->hideList($f, $i->list_price),
+                    'reason' => sprintf('売価 %s円 が式の %s円 から %+.1f%% ずれている（定価 %s円・仕切 %s円）', number_format($l->price), number_format($f),
+                        ($l->price - $f) / $f * 100, number_format((int) $i->list_price), number_format($i->cost))]);
+            }
+            if ($l->list_price_shown && $p->hideList($l->price, $i->list_price)) {
+                $add($base + ['kind' => 'hide_list', 'proposed_price' => $l->price, 'hide_list' => true,
+                    'reason' => '売価（税込）'.number_format((int) round($l->price * 1.1)).'円 が定価 '.number_format((int) $i->list_price).'円 以上なのに定価を出している']);
+            }
+            if ($l->benchmark_price && $l->price * 1.1 > $l->benchmark_price) {
+                $target = (int) floor(($l->benchmark_price - 1) / 1.1);
+                $min = $p->minPrice($i->cost);
+                if ($target >= $min && $target < $l->price) {
+                    $add($base + ['kind' => 'benchmark', 'proposed_price' => $target, 'hide_list' => $p->hideList($target, $i->list_price),
+                        'reason' => sprintf('他店の相場 %s円（税込）より高い。相場の1円下にしても利益率 %.1f%%（下限 %.0f%%）', number_format($l->benchmark_price),
+                            $p->margin($target, $i->cost) * 100, $maker->min_margin * 100)]);
+                }
+            }
+        }
+        DB::transaction(function () use ($maker, $out) {
+            Proposal::where('maker_id', $maker->id)->where('status', 'draft')->where('created_by', self::BY)->delete();
+            foreach (array_chunk($out, 300) as $chunk) {
+                Proposal::insert(array_map(fn ($r) => array_merge(['listing_id' => null, 'price_list_item_id' => null, 'current_price' => null,
+                    'proposed_price' => null, 'cost' => null, 'list_price' => null, 'hide_list' => false, 'name' => null], $r), $chunk));
+            }
+        });
+        $count = [];
+        foreach ($out as $r) {
+            $count[$r['kind']] = ($count[$r['kind']] ?? 0) + 1;
+        }
+        return ['price_list' => $pl->title, 'min_list' => $minList, 'items' => count($items), 'listings' => $listings->count(), 'proposals' => $count];
+    }
+}
