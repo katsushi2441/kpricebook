@@ -16,4 +16,6 @@ return [
     'demo' => (bool) env('KPRICEBOOK_DEMO', false),
     'demo_email' => (string) env('KPRICEBOOK_DEMO_EMAIL', 'demo@example.com'),
     'demo_password' => (string) env('KPRICEBOOK_DEMO_PASSWORD', ''),
+    // デモの説明ページから案内する販売ページ（Kurage App Store）
+    'store_url' => (string) env('KPRICEBOOK_STORE_URL', 'https://kappstore.exbridge.jp/'),
 ];

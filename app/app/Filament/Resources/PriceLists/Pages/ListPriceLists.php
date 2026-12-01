@@ -26,7 +26,7 @@ class ListPriceLists extends ListRecords
                 ->schema([
                     Select::make('maker_id')->label('メーカー')->options(Maker::orderBy('name')->pluck('name', 'id'))->required(),
                     FileUpload::make('file')->label('価格表（Excel .xlsx か CSV）')->disk('local')->directory('imports')
-                        ->storeFileNamesIn('orig_name')->maxSize(51200)->required(),
+                        ->storeFileNamesIn('orig_name')->maxSize(config('kpricebook.demo') ? 2048 : 51200)->required(),   // 公開デモは 2MB まで
                     TextInput::make('title')->label('価格表の名前')->placeholder('2025年11月 新価格リスト'),
                     DatePicker::make('effective_on')->label('適用日')->default(now()),
                     TextInput::make('sheet')->label('シート（名前か番号・空なら1枚目）'),

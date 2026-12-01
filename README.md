@@ -54,6 +54,15 @@ php artisan kpricebook:record-applied 反映.json  # 通販サイトに反映し
 - 画面の確認: `/usr/bin/python3 scripts/screens.py`（使い捨てのブラウザでログインして主な画面を撮る → outputs/screens/）
 - CSP は Kurage BI Base と同じく `public/.htaccess` でこの下だけ置き換えている
 
+## 公開デモと販売（2026-12-01）
+
+- デモ: https://proto.exbridge.jp/kpricebook/ （本体 `~/kpricebook_demo_app`・`bash deploy/deploy_demo.sh`）。架空のメーカー3社と架空の通販サイトのデータ（`kpricebook:demo-seed`）。kvcart のデータベースは使わない
+- 毎時の初期化: `cd ~/kpricebook_demo_app && /home/users/1/exbridge/bin/php artisan kpricebook:demo-seed --fresh`（デモのサーバーで。本番の ~/kpricebook_app では絶対に流さない）
+- デモのログインは aixec/.env の KPRICEBOOK_DEMO_EMAIL・KPRICEBOOK_DEMO_PASSWORD（デモのページに公開する）
+- 画面の確認: `/usr/bin/python3 scripts/demo_screens.py [--check]`（使い捨てのブラウザでログイン・点検を押す・主な画面を撮る → outputs/demo_screens/）
+- 配布物: `bash deploy/build_kit.sh` → outputs/kpricebook-kit-YYYYMMDD.zip（.env・DB・ログ・テストは入れない。売価の式の既定値・仕入先の例・サーバーの場所は配布用に置き換え、残っていれば zip を作らない）。導入の手順は INSTALL.md
+- Kurage App Store: https://kappstore.exbridge.jp/app.php?id=c0afc3190603bc2e （税抜100,000円。出品の作業は kpricebook-sales/）
+
 ## MCP（Claude Code）
 
 ```sh
