@@ -22,8 +22,8 @@ class Tools
         $int = fn (string $d) => ['type' => 'integer', 'description' => $d];
         $str = fn (string $d) => ['type' => 'string', 'description' => $d];
         return [
-            ['name' => 'list_makers', 'description' => 'メーカーの一覧（記号・売価の式・掛け率の区分・いまの価格表・掲載数）。', 'inputSchema' => $o()],
-            ['name' => 'search_items', 'description' => 'いまの価格表から品番・品名で探す（定価・区分・仕切・式の売価・いまの売価）。', 'inputSchema' => $o([
+            ['name' => 'list_makers', 'description' => 'メーカーの一覧（記号・売価の式・掛け率の区分・価格表（複数あれば合わせて使う）・掲載数）。', 'inputSchema' => $o()],
+            ['name' => 'search_items', 'description' => '価格表（複数あれば合わせたもの）から品番・品名で探す（定価・区分・仕切・式の売価・いまの売価）。', 'inputSchema' => $o([
                 'maker' => $str('メーカーの記号（SWA など。省略ですべて）'), 'q' => $str('品番か品名の一部'), 'limit' => $int('最大件数（既定 30・最大 200）')], ['q'])],
             ['name' => 'price_check', 'description' => '1品の値付けを調べる: 定価・仕切・式の売価・いまの売価・表示の定価・他店の相場・利益率・利益率の下限の売価・出ている案。', 'inputSchema' => $o([
                 'maker' => $str('メーカーの記号'), 'code' => $str('品番')], ['maker', 'code'])],
@@ -52,7 +52,8 @@ class Tools
                 $rows = Maker::withCount('listings')->orderBy('name')->get()->map(fn (Maker $m) => [
                     'code' => $m->code, 'name' => $m->name, 'formula' => $m->formulaText(), 'rate_classes' => $m->rateMap(),
                     'list_tax' => $m->list_tax === 'incl' ? '税込' : '税抜', 'min_margin' => $m->min_margin, 'ship_cost' => $m->ship_cost,
-                    'price_list' => ($l = $m->currentList()) ? ['title' => $l->title, 'effective_on' => $l->effective_on?->toDateString(), 'items' => $l->item_count] : null,
+                    'price_lists' => $m->priceLists()->orderBy('effective_on')->orderBy('id')->get()->map(fn ($l) => ['title' => $l->title, 'effective_on' => $l->effective_on?->toDateString(), 'items' => $l->item_count])->all(),
+                    'items' => count($m->currentItems()),
                     'listings' => $m->listings_count])->all();
                 return [$rows, count($rows).'件'];
             case 'search_items':
@@ -61,12 +62,15 @@ class Tools
                 $q = (string) ($a['q'] ?? '');
                 $out = [];
                 foreach ($makers as $m) {
-                    if (! ($pl = $m->currentList())) {
-                        continue;
-                    }
                     $p = new Pricer($m);
                     $listed = Listing::where('maker_id', $m->id)->pluck('price', 'code');
-                    foreach ($pl->items()->where(fn ($w) => $w->where('code', 'like', "%$q%")->orWhere('name', 'like', "%$q%"))->limit($lim)->get() as $i) {
+                    foreach ($m->currentItems() as $i) {
+                        if (count($out) >= $lim) {
+                            break;
+                        }
+                        if ($q !== '' && mb_stripos($i->code, $q) === false && mb_stripos((string) $i->name, $q) === false) {
+                            continue;
+                        }
                         $out[] = ['maker' => $m->code, 'code' => $i->code, 'name' => $i->name, 'list_price' => $i->list_price, 'rate_class' => $i->rate_class,
                             'cost' => $i->cost, 'formula_price' => $i->cost !== null ? $p->price($i->cost) : null, 'current_price' => $listed[$i->code] ?? null];
                     }
