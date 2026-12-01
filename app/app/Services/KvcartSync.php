@@ -10,8 +10,8 @@ use RuntimeException;
 
 /**
  * 掲載の読み込み: kvcart（Kurage の通販システム）の SQLite を読むだけで開き、表示中の商品をメーカーごとに取り込む（2026-12-01）。
- * 型番（model_number）が「<メーカーの記号>-<品番>」の商品を、そのメーカーの掲載とする（例: SWA-221640 → 精和産業の 221640）。
- * 記号が複数あるメーカー（岸保: KYS・KYS15・KYS16・KNM）は makers.prefixes に並べる。
+ * 型番（model_number）が「<メーカーの記号>-<品番>」の商品を、そのメーカーの掲載とする（例: ABC-12345 → 記号 ABC のメーカーの 12345）。
+ * 記号が複数あるメーカー（例: AB・AB15・AB16・CD）は makers.prefixes に並べる。
  * 消えた商品の掲載は消す（kvcart から読んだものだけ）。
  */
 class KvcartSync

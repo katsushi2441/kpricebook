@@ -11,7 +11,7 @@ class Maker extends Model
     protected $guarded = [];
 
     /** 表の既定値と同じ（作った直後のモデルでも式が使えるように） */
-    protected $attributes = ['list_tax' => 'excl', 'mult' => 1.09, 'add_amount' => 1500, 'rounding' => 'round', 'hide_list_when_over' => true,
+    protected $attributes = ['list_tax' => 'excl', 'mult' => 1.2, 'add_amount' => 0, 'rounding' => 'round', 'hide_list_when_over' => true,
         'ship_cost' => 1500, 'min_margin' => 0.06, 'tolerance' => 0.02, 'flag_above' => false, 'min_list' => 0];
 
     protected function casts(): array

@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 /** 価格表（Excel・CSV）を取り込む。管理画面の「価格表を取り込む」と同じ処理（2026-12-01） */
 class ImportPriceList extends Command
 {
-    protected $signature = 'kpricebook:import {maker : メーカーの記号（SWA など）} {file : .xlsx か .csv}
+    protected $signature = 'kpricebook:import {maker : メーカーの記号（ABC など）} {file : .xlsx か .csv}
         {--sheet= : シートの名前か番号（既定 1枚目）} {--title= : 価格表の名前} {--date= : 適用日（YYYY-MM-DD）}
         {--code= : 品番の列の見出し} {--name= : 品名の列の見出し} {--list= : 定価の列の見出し} {--class= : 区分の列の見出し} {--rate= : 掛け率の列の見出し}';
 

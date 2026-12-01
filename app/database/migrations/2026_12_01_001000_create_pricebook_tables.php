@@ -19,12 +19,12 @@ return new class extends Migration
         Schema::create('makers', function (Blueprint $t) {
             $t->id();
             $t->string('name');
-            $t->string('code')->unique();                       // 品番の頭に付ける記号（SWA など）
+            $t->string('code')->unique();                       // 品番の頭に付ける記号（ABC など）
             $t->string('supplier')->nullable();                 // 仕入先（メーカーと別のとき）
             $t->string('list_tax', 8)->default('excl');         // 価格表の定価が 税抜(excl)・税込(incl)
             $t->decimal('default_rate', 6, 4)->nullable();      // 区分の無い品の掛け率
-            $t->decimal('mult', 6, 4)->default(1.09);           // 売価（税抜）= 仕切 × mult ＋ add
-            $t->integer('add_amount')->default(1500);
+            $t->decimal('mult', 6, 4)->default(1.2);           // 売価（税抜）= 仕切 × mult ＋ add
+            $t->integer('add_amount')->default(0);
             $t->string('rounding', 8)->default('round');        // round / floor / ceil（1円単位）
             $t->boolean('hide_list_when_over')->default(true);  // 売価（税込）が定価以上なら定価を出さない
             $t->integer('ship_cost')->default(1500);            // 1件あたりの送料（利益の計算に使う）

@@ -42,15 +42,15 @@ class MakerResource extends Resource
             Section::make('メーカー')->columns(3)->schema([
                 TextInput::make('name')->label('メーカー名')->required(),
                 TextInput::make('code')->label('記号')->required()->unique(ignoreRecord: true)
-                    ->helperText('通販サイトの型番の頭に付ける記号（SWA-221640 の SWA）'),
+                    ->helperText('通販サイトの型番の頭に付ける記号（ABC-12345 の ABC）'),
                 TextInput::make('supplier')->label('仕入先')->helperText('メーカーと別の問屋から仕入れるとき'),
                 TextInput::make('prefixes')->label('型番の頭の記号（複数）')->columnSpanFull()
-                    ->helperText('通販サイトの型番の頭の記号が複数あるとき、カンマで並べる（例: KYS,KYS15,KYS16,KNM）。空なら上の記号だけ'),
+                    ->helperText('通販サイトの型番の頭の記号が複数あるとき、カンマで並べる（例: AB,AB15,AB16,CD）。空なら上の記号だけ'),
             ]),
             Section::make('売価の式')->columns(3)->schema([
                 Select::make('list_tax')->label('価格表の定価')->options(['excl' => '税抜', 'incl' => '税込'])->default('excl')->required(),
-                TextInput::make('mult')->label('仕切に掛ける数')->numeric()->default(1.09)->required()->helperText('売価（税抜）= 仕切 × この数 ＋ 足す額'),
-                TextInput::make('add_amount')->label('足す額（円）')->numeric()->default(1500)->required(),
+                TextInput::make('mult')->label('仕切に掛ける数')->numeric()->default(1.2)->required()->helperText('売価（税抜）= 仕切 × この数 ＋ 足す額'),
+                TextInput::make('add_amount')->label('足す額（円）')->numeric()->default(0)->required(),
                 Select::make('rounding')->label('1円未満')->options(['round' => '四捨五入', 'floor' => '切り捨て', 'ceil' => '切り上げ'])->default('round'),
                 TextInput::make('default_rate')->label('区分の無い品の掛け率')->numeric()->helperText('0.6 のように書く'),
                 Toggle::make('hide_list_when_over')->label('売価（税込）が定価以上なら定価を出さない')->default(true),

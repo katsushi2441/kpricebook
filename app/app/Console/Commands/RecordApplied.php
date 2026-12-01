@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * 通販サイトに反映した値付けの変更を、値付けの案に「書き出し済み」として記録する（2026-12-01）。
  * 点検の案を経ずに直した変更（取り下げ・公式サイトの定価での値付けなど）も、ここに残して、いつ・なぜその値段にしたかを kpricebook で追えるようにする。
- * 入力 JSON: [{"maker":"SWA","code":"221640","kind":"reprice|hide_list|discontinued|...","current_price":..,"proposed_price":..,
+ * 入力 JSON: [{"maker":"ABC","code":"221640","kind":"reprice|hide_list|discontinued|...","current_price":..,"proposed_price":..,
  *              "list_price":..,"cost":..,"hide_list":false,"store_ref":"12345","reason":"...","decided_by":"...","at":"2026-12-01T16:00:00+09:00"}]
  * 同じ品番・案・売価の記録が、承認済みか書き出し済みですでにあれば足さない（何度流しても二重にならない）。
  */
