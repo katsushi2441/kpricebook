@@ -30,11 +30,16 @@ class KvcartSync
         foreach (Maker::whereNotNull('code')->get() as $m) {
             $st->execute([$m->code.'-%']);
             $seen = [];
+            $dups = [];
             $n = 0;
             DB::beginTransaction();
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
                 $code = substr((string) $r['model_number'], strlen($m->code) + 1);
-                if ($code === '' || isset($seen[$code])) {
+                if ($code === '') {
+                    continue;
+                }
+                if (isset($seen[$code])) {   // 同じ品番の2つ目以降は、最初の掲載に「ほかの商品番号」として残す（黙って捨てない）
+                    $dups[$code][] = $r['id'].':'.$r['price'];
                     continue;
                 }
                 $seen[$code] = true;
@@ -42,14 +47,17 @@ class KvcartSync
                 Listing::updateOrCreate(['maker_id' => $m->id, 'code' => $code], [
                     'name' => $name, 'price' => $r['price'] !== null ? (int) $r['price'] : null,
                     'list_price_shown' => $r['list_price'] ? (int) $r['list_price'] : null, 'store_ref' => (string) $r['id'],
-                    'url' => $base ? $base.'/product/'.$r['id'] : null, 'source' => 'kvcart', 'synced_at' => now(),
+                    'url' => $base ? $base.'/product/'.$r['id'] : null, 'source' => 'kvcart', 'synced_at' => now(), 'dup_refs' => null,
                 ]);
                 $n++;
+            }
+            foreach ($dups as $code => $refs) {
+                Listing::where('maker_id', $m->id)->where('code', $code)->update(['dup_refs' => implode(',', $refs)]);
             }
             DB::commit();
             $gone = Listing::where('maker_id', $m->id)->where('source', 'kvcart')->whereNotIn('code', array_keys($seen) ?: [''])->delete();
             if ($n || $gone) {
-                $res[$m->name] = ['listings' => $n, 'removed' => $gone];
+                $res[$m->name] = ['listings' => $n, 'removed' => $gone, 'duplicates' => count($dups)];
             }
         }
         return $res;

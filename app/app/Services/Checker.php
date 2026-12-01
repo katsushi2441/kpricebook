@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
  *   reprice      売価が式より tolerance 以上安い（flag_above のメーカーは高い方も。固定した商品は除く）
  *   hide_list    定価を出しているのに、売価（税込）が定価以上
  *   discontinued 掲載しているのに、いまの価格表に無い
+ *   duplicate    同じ品番の商品が通販サイトに2つ以上載っている（値段が違えば片方は古い）
  *   benchmark    他店の相場より高く、利益率の下限を守ったまま相場の1円下にできる
  * やり直すたびに、そのメーカーの点検の下書きは作り直す（承認・見送りにしたものは残す）。
  */
@@ -52,6 +53,10 @@ class Checker
                 'reason' => '価格表にあって掲載していない。'.$maker->formulaText()]);
         }
         foreach ($listings as $code => $l) {
+            if ($l->dup_refs) {
+                $add(['code' => $code, 'name' => $l->name, 'listing_id' => $l->id, 'kind' => 'duplicate', 'current_price' => $l->price,
+                    'reason' => '同じ品番の商品が通販サイトにほかにもある（商品番号 '.$l->store_ref.':'.$l->price.' のほかに '.$l->dup_refs.'＝商品番号:売価）。片方を取り下げる']);
+            }
             $i = $items[$code] ?? null;
             if (! $i) {
                 $add(['code' => $code, 'name' => $l->name, 'listing_id' => $l->id, 'kind' => 'discontinued', 'current_price' => $l->price,
@@ -65,9 +70,12 @@ class Checker
             $base = ['code' => $code, 'name' => $l->name, 'listing_id' => $l->id, 'price_list_item_id' => $i->id,
                 'current_price' => $l->price, 'cost' => $i->cost, 'list_price' => $i->list_price];
             $gap = ($l->price - $f) / max(1, $f);
-            if (! $l->locked && ($gap < -(float) $maker->tolerance || ($maker->flag_above && $gap > (float) $maker->tolerance))) {
+            // 式の1.5倍以上で、しかも定価も超えている売価は、メーカーの設定にかかわらず知らせる（移したときの古い値段・別の品の値段の疑い）
+            $far = $gap >= 0.5 && $l->price > (int) $i->list_price;
+            if (! $l->locked && ($gap < -(float) $maker->tolerance || ($maker->flag_above && $gap > (float) $maker->tolerance) || $far)) {
                 $add($base + ['kind' => 'reprice', 'proposed_price' => $f, 'hide_list' => $p->hideList($f, $i->list_price),
-                    'reason' => sprintf('売価 %s円 が式の %s円 から %+.1f%% ずれている（定価 %s円・仕切 %s円）', number_format($l->price), number_format($f),
+                    'reason' => ($far ? '売価が式の'.number_format($l->price / $f, 1).'倍で定価も超えている（古い値段か別の品の値段の疑い）。' : '')
+                        .sprintf('売価 %s円 が式の %s円 から %+.1f%% ずれている（定価 %s円・仕切 %s円）', number_format($l->price), number_format($f),
                         ($l->price - $f) / $f * 100, number_format((int) $i->list_price), number_format($i->cost))]);
             }
             if ($l->list_price_shown && $p->hideList($l->price, $i->list_price)) {
