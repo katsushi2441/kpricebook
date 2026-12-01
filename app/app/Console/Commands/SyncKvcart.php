@@ -15,7 +15,7 @@ class SyncKvcart extends Command
     public function handle(): int
     {
         foreach (KvcartSync::run($this->option('db')) as $maker => $r) {
-            $this->line("{$maker}: 掲載 {$r['listings']}・消えた {$r['removed']}");
+            $this->line("{$maker}: 掲載 {$r['listings']}・消えた {$r['removed']}・同じ品番が2つ以上 {$r['duplicates']}");
         }
         return self::SUCCESS;
     }
