@@ -29,10 +29,7 @@ class Checker
         }
         $minList = max($minList, (int) $maker->min_list);
         $p = new Pricer($maker);
-        $items = [];
-        foreach ($pl->items()->get() as $i) {
-            $items[$i->code] = $i;
-        }
+        $items = $maker->currentItems();   // 価格表が複数あれば合わせる（同じ品番は新しい価格表の行）
         $decided = Proposal::where('maker_id', $maker->id)->whereIn('status', ['approved', 'rejected', 'exported'])
             ->get(['code', 'kind', 'proposed_price'])->mapWithKeys(fn ($x) => [$x->code.'|'.$x->kind.'|'.$x->proposed_price => true])->all();
         $out = [];
@@ -60,7 +57,7 @@ class Checker
             $i = $items[$code] ?? null;
             if (! $i) {
                 $add(['code' => $code, 'name' => $l->name, 'listing_id' => $l->id, 'kind' => 'discontinued', 'current_price' => $l->price,
-                    'reason' => 'いまの価格表（'.$pl->title.'）に品番が無い。廃番か品番の変更を確かめる']);
+                    'reason' => 'いまの価格表（'.$maker->priceLists()->pluck('title')->implode('・').'）のどれにも品番が無い。廃番か品番の変更を確かめる']);
                 continue;
             }
             if ($i->cost === null || $l->price === null) {
