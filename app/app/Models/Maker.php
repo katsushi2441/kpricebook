@@ -11,7 +11,7 @@ class Maker extends Model
     protected $guarded = [];
 
     /** 表の既定値と同じ（作った直後のモデルでも式が使えるように） */
-    protected $attributes = ['list_tax' => 'excl', 'mult' => 1.2, 'add_amount' => 0, 'rounding' => 'round', 'hide_list_when_over' => true,
+    protected $attributes = ['list_tax' => 'excl', 'mult' => 1.2, 'add_amount' => 0, 'rounding' => 'round', 'round_unit' => 1, 'hide_list_when_over' => true,
         'ship_cost' => 1500, 'min_margin' => 0.06, 'tolerance' => 0.02, 'flag_above' => false, 'min_list' => 0];
 
     protected function casts(): array
@@ -82,6 +82,8 @@ class Maker extends Model
     public function formulaText(): string
     {
         $r = ['round' => '四捨五入', 'floor' => '切り捨て', 'ceil' => '切り上げ'][$this->rounding] ?? $this->rounding;
-        return '売価（税抜）= 仕切 × '.rtrim(rtrim(number_format($this->mult, 4), '0'), '.').' ＋ '.number_format($this->add_amount).'円（'.$r.'）';
+        $u = max(1, (int) ($this->round_unit ?? 1));
+        $unit = $u > 1 ? number_format($u).'円単位で'.$r : $r;
+        return '売価（税抜）= 仕切 × '.rtrim(rtrim(number_format($this->mult, 4), '0'), '.').' ＋ '.number_format($this->add_amount).'円（'.$unit.'）';
     }
 }

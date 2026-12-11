@@ -49,7 +49,9 @@ class Pricer
     public function price(int $cost): int
     {
         $v = $cost * (float) $this->maker->mult + (int) $this->maker->add_amount;
-        return (int) match ($this->maker->rounding) { 'floor' => floor($v), 'ceil' => ceil($v), default => round($v) };
+        $u = max(1, (int) ($this->maker->round_unit ?? 1));   // 丸める桁（100 なら 100円単位）
+        $v = round($v, 6) / $u;                                // 浮動小数の誤差で .5 がずれないように
+        return (int) (match ($this->maker->rounding) { 'floor' => floor($v), 'ceil' => ceil($v), default => round($v) } * $u);
     }
 
     public function hideList(int $price, ?int $list): bool
