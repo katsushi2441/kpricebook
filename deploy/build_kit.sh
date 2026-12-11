@@ -27,7 +27,9 @@ def sub(rel, pairs):
     p = kit / rel; s = p.read_text(encoding='utf-8')
     for pat, rep in pairs:
         s2, n = re.subn(pat, rep, s)
-        assert n, (rel, pat)
+        # 2026-12-01 の commit でリポジトリ側から外したものは、もう見つからない。
+        # 残っていないことは、最後の kit_forbidden.txt の grep で確かめる（2026-12-11）
+        if not n: print(f"  （もう外してある）{rel}: {pat}")
         s = s2
     p.write_text(s, encoding='utf-8')
 EX = 'ABC,ABC2,XYZ'
