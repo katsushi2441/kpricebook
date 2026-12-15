@@ -72,7 +72,7 @@ class Tools
                             continue;
                         }
                         $out[] = ['maker' => $m->code, 'code' => $i->code, 'name' => $i->name, 'list_price' => $i->list_price, 'rate_class' => $i->rate_class,
-                            'cost' => $i->cost, 'formula_price' => $i->cost !== null ? $p->price($i->cost) : null, 'current_price' => $listed[$i->code] ?? null];
+                            'cost' => $i->cost, 'formula_price' => $i->cost !== null ? $p->price($i->cost) : null, 'current_price' => $listed[$i->alias ?: $i->code] ?? null];
                     }
                 }
                 return [array_slice($out, 0, $lim), count($out).'件'];
@@ -80,7 +80,7 @@ class Tools
                 $m = self::maker($a);
                 $code = (string) $a['code'];
                 $i = self::item($m, $code);
-                $l = Listing::where('maker_id', $m->id)->where('code', $code)->first();
+                $l = Listing::where('maker_id', $m->id)->where('code', ($i && $i->alias) ? $i->alias : $code)->first();   // 照合用の型式があればその掲載
                 $p = new Pricer($m);
                 $r = ['maker' => $m->name, 'code' => $code, 'formula' => $m->formulaText(), 'in_price_list' => (bool) $i];
                 if ($i) {

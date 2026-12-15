@@ -30,7 +30,7 @@ class Checker
         $minList = max($minList, (int) $maker->min_list);
         $p = new Pricer($maker);
         $items = $maker->currentItems();   // 価格表が複数あれば合わせる（同じ品番は新しい価格表の行）
-        $index = $maker->itemIndex();      // 掲載とつなぐときは、品番か照合用の型式で引く
+        $index = $maker->listingIndex();   // 掲載とつなぐときは、照合用の型式があればそれで・無ければ品番で引く
         $decided = Proposal::where('maker_id', $maker->id)->whereIn('status', ['approved', 'rejected', 'exported'])
             ->get(['code', 'kind', 'proposed_price'])->mapWithKeys(fn ($x) => [$x->code.'|'.$x->kind.'|'.$x->proposed_price => true])->all();
         $out = [];

@@ -65,6 +65,21 @@ class Maker extends Model
         return $by;
     }
 
+    /**
+     * 掲載（通販サイトの型番）→ 価格表の行。照合用の型式がある行は、その型式の掲載だけとつなぎ、品番が同じ別の掲載とはつながない
+     * （2026-12-15 平和テクニカ S-5 に照合用型式 OYA16-S-5 を入れても、信栄物産の掲載 S-5 と比べていた）。
+     */
+    public function listingIndex(): array
+    {
+        $by = [];
+        foreach ($this->priceLists()->orderBy('effective_on')->orderBy('id')->pluck('id') as $id) {
+            foreach (PriceListItem::where('price_list_id', $id)->get() as $i) {
+                $by[($i->alias !== null && $i->alias !== '') ? $i->alias : $i->code] = $i;
+            }
+        }
+        return $by;
+    }
+
     /** 通販サイトの型番の頭の記号（prefixes があればそれ、無ければ code） */
     public function prefixList(): array
     {

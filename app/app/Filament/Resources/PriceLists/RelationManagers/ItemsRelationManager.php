@@ -32,11 +32,12 @@ class ItemsRelationManager extends RelationManager
                 TextColumn::make('rate')->label('掛け率'),
                 TextColumn::make('cost')->label('仕切')->numeric()->sortable(),
                 TextColumn::make('formula')->label('式の売価')->state(fn (PriceListItem $r) => $r->cost !== null ? number_format($pricer->price($r->cost)) : '—'),
-                TextColumn::make('listed')->label('いまの売価')->state(fn (PriceListItem $r) => isset($listed[$r->code]) ? number_format((int) $listed[$r->code]) : '未掲載')
-                    ->color(fn (PriceListItem $r) => isset($listed[$r->code]) ? null : 'warning'),
+                TextColumn::make('listed')->label('いまの売価')->state(fn (PriceListItem $r) => isset($listed[$r->alias ?: $r->code]) ? number_format((int) $listed[$r->alias ?: $r->code]) : '未掲載')
+                    ->color(fn (PriceListItem $r) => isset($listed[$r->alias ?: $r->code]) ? null : 'warning'),
             ])
             ->filters([
-                Filter::make('unlisted')->label('未掲載だけ')->query(fn (Builder $q) => $q->whereNotIn('code', array_keys($listed) ?: [''])),
+                Filter::make('unlisted')->label('未掲載だけ')->query(fn (Builder $q) => $q->whereNotIn('code', array_keys($listed) ?: [''])
+                    ->where(fn (Builder $w) => $w->whereNull('alias')->orWhere('alias', '')->orWhereNotIn('alias', array_keys($listed) ?: ['']))),
                 Filter::make('no_cost')->label('仕切が出ない（区分の掛け率が無い）')->query(fn (Builder $q) => $q->whereNull('cost')),
             ])
             ->defaultSort('code');
