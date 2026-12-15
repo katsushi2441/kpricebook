@@ -36,16 +36,21 @@ class KvcartSync
             foreach ($m->prefixList() as $pre) {
             $st->execute([$pre.'-%']);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                $code = substr((string) $r['model_number'], strlen($pre) + 1);
+                $code = $plain = substr((string) $r['model_number'], strlen($pre) + 1);
                 if ($code === '') {
                     continue;
                 }
                 if (isset($seen[$code])) {   // 同じ品番の2つ目以降は、最初の掲載に「ほかの商品番号」として残す（黙って捨てない）
                     $dups[$code][] = $r['id'].':'.$r['price'];
-                    continue;
+                    // あわせて記号付きの型番（例: OYA16-S-5）でも掲載にする。価格表の行の照合用型式にこれを書けば、
+                    // 最初の掲載（別メーカーの同じ品番）ではなく、この商品とつながる（2026-12-15・平和テクニカ S-5 と信栄物産 S-5）
+                    $code = (string) $r['model_number'];
+                    if (isset($seen[$code])) {
+                        continue;
+                    }
                 }
                 $seen[$code] = true;
-                $name = trim(preg_replace(['/^'.preg_quote($code, '/').'\s*/u', '/\s*'.preg_quote($m->name, '/').'\s*(\([^)]*\))?\s*/u'], ['', ' '], (string) $r['name']));
+                $name = trim(preg_replace(['/^'.preg_quote($plain, '/').'\s*/u', '/\s*'.preg_quote($m->name, '/').'\s*(\([^)]*\))?\s*/u'], ['', ' '], (string) $r['name']));
                 Listing::updateOrCreate(['maker_id' => $m->id, 'code' => $code], [
                     'name' => $name, 'price' => $r['price'] !== null ? (int) $r['price'] : null,
                     'list_price_shown' => $r['list_price'] ? (int) $r['list_price'] : null, 'store_ref' => (string) $r['id'],
