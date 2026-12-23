@@ -45,7 +45,6 @@ sub('app/app/Console/Commands/ImportPriceList.php', [(r"（[A-Z]+ など）", "�
 sub('app/app/Console/Commands/RecordApplied.php', [(r'"maker":"[A-Z]+","code":"\d+"', '"maker":"ABC","code":"1001"')])
 sub('app/app/Mcp/Tools.php', [(r"（[A-Z]+ など。", "（ABC など。")])
 sub('app/app/Mcp/Server.php', [(r"当社の Claude Code はこちらを使う", "SSH が使えるサーバーではこちらがおすすめ")])
-sub('app/app/Console/Commands/McpCall.php', [(r"サーバー に SSH で入って", "サーバーに SSH で入って")])
 sub('app/public/.htaccess', [(r"# Kurage Price Book（https://[^）]+）— [0-9-]+\n# [a-z.]+ 全体の CSP は", "# Kurage Price Book\n# サイト全体の CSP が")])
 # 点検の中の作業メモ（日付つきの括弧書き）を外す
 sub('app/app/Services/Checker.php', [(r"\n\s*// （2026-12-01 [^\n]*", "")])
@@ -57,29 +56,12 @@ docker run --rm -u "$(id -u)" -e HOME=/tmp -v "$KIT/app:/app" -w /app composer:2
 rm -f "$KIT/app/bootstrap/cache/"*.php
 # MCP の SSH の入口: 接続先・PHP の場所は環境変数で渡す（当社のサーバーの場所は入れない）
 mkdir -p "$KIT/mcp"
-python3 - "$ROOT/mcp/kpricebook_mcp_ssh.php" "$KIT/mcp/kpricebook_mcp_ssh.php" <<'PY'
-import sys
-s = open(sys.argv[1], encoding='utf-8').read()
-for a, b in [
-    (" * Kurage Price Book — MCP（stdio）。サーバー に SSH で入って Kurage Price Book を呼ぶ（2026-12-01）", " * Kurage Price Book — MCP（stdio）。サーバーに SSH で入って Kurage Price Book を呼ぶ"),
-    (" *   合言葉を HTTP で送らずに済み、サーバー の WAF にも止められない。当社が サーバー を管理するのと同じ SSH で、\n", " *   合言葉を HTTP で送らずに済み、レンタルサーバーの WAF にも止められない。SSH で\n"),
-    ("claude mcp add kpricebook -s user -- php /path/to/work/kpricebook/mcp/kpricebook_mcp_ssh.php", "claude mcp add kpricebook -s user -- php /path/to/mcp/kpricebook_mcp_ssh.php"),
-    (" * SSH の接続先とパスワードは aixec/.env（HETEML_SSH_HOST・PORT・USER・PASS）から読む。Claude Code の設定には書かない。",
-     " * SSH の接続先とパスワードは KPRICEBOOK_ENV_FILE のファイル（HETEML_SSH_HOST・PORT・USER・PASS）から読む。Claude Code の設定には書かない。"),
-    ("getenv('KPRICEBOOK_ENV_FILE') ?: '/path/to/work/aixec/.env'", "getenv('KPRICEBOOK_ENV_FILE') ?: (getenv('HOME') . '/.kpricebook-ssh.env')"),
-    ("getenv('KPRICEBOOK_PHP') ?: '/path/to/home/bin/php'", "getenv('KPRICEBOOK_PHP') ?: 'php'"),
-    ("/** サーバー で kpricebook:mcp-call を動かし", "/** サーバーで kpricebook:mcp-call を動かし"),
-    ('"aixec/.env に HETEML_SSH_HOST・USER・PASS がありません', '"KPRICEBOOK_ENV_FILE のファイルに HETEML_SSH_HOST・USER・PASS がありません'),
-]:
-    assert a in s, a
-    s = s.replace(a, b)
-open(sys.argv[2], 'w', encoding='utf-8').write(s)
-PY
+cp "$ROOT/mcp/kpricebook_mcp_ssh.php" "$KIT/mcp/"
 mkdir -p "$KIT/demo"; cp "$ROOT/demo/img/sample_kurage_koki_202701.csv" "$KIT/demo/"
 cp "$ROOT/INSTALL.md" "$ROOT/LICENSE" "$KIT/"
 
 # 確かめる: 社内の情報（kit_forbidden.txt の言葉）・サーバーの場所・秘密が残っていないこと（vendor は除く）
-FORBID="${KPRICEBOOK_KIT_FORBIDDEN:-/path/to/work/kpricebook-sales/kit_forbidden.txt}"
+FORBID="${KPRICEBOOK_KIT_FORBIDDEN:-$ROOT/../kpricebook-sales/kit_forbidden.txt}"
 [ -s "$FORBID" ] || { echo "！ $FORBID が無い（配布物を確かめられないので zip を作らない）" >&2; rm -rf "$WORK"; exit 1; }
 if grep -rn -I -E -f "$FORBID" "$KIT" --exclude-dir=vendor --exclude-dir=css --exclude-dir=js --exclude-dir=fonts --exclude='*.svg' --exclude=welcome.blade.php; then
   echo "！ 配布物に社内の情報が残っている（上の行）。zip を作らない" >&2; rm -rf "$WORK"; exit 1

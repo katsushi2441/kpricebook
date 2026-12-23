@@ -1,15 +1,15 @@
 <?php
 /**
- * Kurage Price Book — MCP（stdio）。サーバー に SSH で入って Kurage Price Book を呼ぶ（2026-12-01）
+ * Kurage Price Book — MCP（stdio）。サーバーに SSH で入って Kurage Price Book を呼ぶ（2026-12-01）
  *
  * なぜ SSH か:
- *   合言葉を HTTP で送らずに済み、サーバー の WAF にも止められない。当社が サーバー を管理するのと同じ SSH で、
+ *   合言葉を HTTP で送らずに済み、レンタルサーバーの WAF にも止められない。SSH で
  *   サーバーの上のコマンド（php artisan kpricebook:mcp-call）を直接呼ぶ（Kurage BI Base と同じ形）。
  *
  * 登録（Claude Code）:
- *   claude mcp add kpricebook -s user -- php /path/to/work/kpricebook/mcp/kpricebook_mcp_ssh.php
+ *   claude mcp add kpricebook -s user -- php /path/to/mcp/kpricebook_mcp_ssh.php
  *
- * SSH の接続先とパスワードは aixec/.env（HETEML_SSH_HOST・PORT・USER・PASS）から読む。Claude Code の設定には書かない。
+ * SSH の接続先とパスワードは KPRICEBOOK_ENV_FILE のファイル（既定は ~/.kpricebook-ssh.env。HETEML_SSH_HOST・PORT・USER・PASS と KPRICEBOOK_APP_DIR・KPRICEBOOK_PHP）から読む。Claude Code の設定には書かない。
  * 1回目の呼び出しで SSH の接続を作り、10分間は使い回す（ControlMaster）。2回目からは速い。
  *
  * プロトコル: MCP stdio（JSON-RPC 2.0・1行1メッセージ）。
@@ -20,21 +20,21 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 ini_set('default_socket_timeout', '-1');
 stream_set_timeout(STDIN, 86400 * 365);
 
-$envFile = getenv('KPRICEBOOK_ENV_FILE') ?: '/path/to/work/aixec/.env';
+$envFile = getenv('KPRICEBOOK_ENV_FILE') ?: (getenv('HOME') . '/.kpricebook-ssh.env');
 $env = [];
 foreach (@file($envFile, FILE_IGNORE_NEW_LINES) ?: [] as $l) {
     if (preg_match('/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/', $l, $m)) { $env[$m[1]] = trim($m[2], " \t\"'"); }
 }
 $host = $env['HETEML_SSH_HOST'] ?? ''; $port = $env['HETEML_SSH_PORT'] ?? '22';
 $user = $env['HETEML_SSH_USER'] ?? ''; $pass = $env['HETEML_SSH_PASS'] ?? '';
-$app = getenv('KPRICEBOOK_APP_DIR') ?: '~/kpricebook_app';
-$php = getenv('KPRICEBOOK_PHP') ?: '/path/to/home/bin/php';
+$app = getenv('KPRICEBOOK_APP_DIR') ?: ($env['KPRICEBOOK_APP_DIR'] ?? 'kpricebook_app');
+$php = getenv('KPRICEBOOK_PHP') ?: ($env['KPRICEBOOK_PHP'] ?? 'php');
 $client = getenv('KPRICEBOOK_MCP_CLIENT') ?: 'Claude Code（SSH）';
 $ctl = sys_get_temp_dir() . '/kpricebook-ssh-%r@%h-%p';
 
 function out(array $m): void { fwrite(STDOUT, json_encode($m, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n"); fflush(STDOUT); }
 
-/** サーバー で kpricebook:mcp-call を動かし、1行送って1行受け取る。 */
+/** サーバーで kpricebook:mcp-call を動かし、1行送って1行受け取る。 */
 function call_remote(string $line): array
 {
     global $host, $port, $user, $pass, $app, $php, $client, $ctl;
@@ -54,7 +54,7 @@ function call_remote(string $line): array
 }
 
 if ($host === '' || $user === '' || $pass === '') {
-    fwrite(STDERR, "aixec/.env に HETEML_SSH_HOST・USER・PASS がありません\n");
+    fwrite(STDERR, "KPRICEBOOK_ENV_FILE のファイルに HETEML_SSH_HOST・USER・PASS がありません\n");
 }
 while (($line = fgets(STDIN)) !== false) {
     $line = trim($line);

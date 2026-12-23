@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
 # Kurage Price Book の公開デモを proto.exbridge.jp/kpricebook/ に置く（2026-12-01・Kurage BI Base のデモと同じ形）。
-#   本体: ~/kpricebook_demo_app（公開フォルダの外。本番の ~/kpricebook_app とは別）
-#   入口: ~/www/kpricebook/（public/ の中身＋ demo/img → demo-img/）
+#   本体: KPRICEBOOK_DEMO_APP_DIR（公開フォルダの外。本番とは別）
+#   入口: KPRICEBOOK_DEMO_PUBLIC_DIR（public/ の中身＋ demo/img → demo-img/）
+# 置き場所・PHP の場所・SSH の接続先は KPRICEBOOK_ENV_FILE のファイル（既定は ~/.kpricebook-ssh.env）に書く。
 # データは架空のメーカー3社と架空の通販サイト「くらげストア」。毎時 `kpricebook:demo-seed --fresh` で元に戻す（kdeck のゴールで毎時動かす）。
 # 通販サイト（kvcart）のデータベースは使わない（KPRICEBOOK_KVCART_DB は空。掲載は見本のデータを直接入れる）。
 # デモのログイン（公開する）は aixec/.env の KPRICEBOOK_DEMO_EMAIL・KPRICEBOOK_DEMO_PASSWORD。
 set -euo pipefail
 cd "$(dirname "$0")/../app"
-set -a; . /path/to/work/aixec/.env; set +a
+set -a; . "${KPRICEBOOK_ENV_FILE:-$HOME/.kpricebook-ssh.env}"; set +a
+: "${KPRICEBOOK_DEMO_APP_DIR:?KPRICEBOOK_DEMO_APP_DIR が無い}" "${KPRICEBOOK_DEMO_PUBLIC_DIR:?KPRICEBOOK_DEMO_PUBLIC_DIR が無い}"
+UP=$(printf '../%.0s' $(seq $(echo "$KPRICEBOOK_DEMO_PUBLIC_DIR" | tr '/' '\n' | grep -c .)))
 : "${KPRICEBOOK_DEMO_PASSWORD:?aixec/.env に KPRICEBOOK_DEMO_PASSWORD が無い}"
 export SSHPASS="$HETEML_SSH_PASS"
 SSH="sshpass -e ssh -o StrictHostKeyChecking=no -p $HETEML_SSH_PORT"
 DEST="$HETEML_SSH_USER@$HETEML_SSH_HOST"
-PHP=/path/to/home/bin/php
+PHP=${KPRICEBOOK_PHP:-php}
 rsync -az --delete -e "$SSH" \
   --exclude '.env' --exclude 'storage/logs/*' --exclude 'storage/framework/sessions/*' --exclude 'storage/framework/cache/data/*' \
   --exclude 'storage/framework/views/*' --exclude 'database/*.sqlite' --exclude 'database/*.sqlite.new' --exclude 'node_modules' --exclude 'tests' --exclude '.git' \
-  ./ "$DEST:kpricebook_demo_app/"
+  ./ "$DEST:$KPRICEBOOK_DEMO_APP_DIR/"
 TMP=$(mktemp -d); cp -a public/. "$TMP/"
-sed -i "s#__DIR__.'/../#__DIR__.'/../../../kpricebook_demo_app/#g" "$TMP/index.php"
+sed -i "s#__DIR__.'/../#__DIR__.'/$UP$KPRICEBOOK_DEMO_APP_DIR/#g" "$TMP/index.php"
 # デモの説明ページ（/kpricebook/）は検索に載せる。管理画面（/kpricebook/admin…）だけ noindex
 python3 - "$TMP/.htaccess" <<'PY'
 import sys
@@ -32,13 +35,13 @@ assert 'https://kurage.exbridge.jp;' in s
 open(p, 'w').write(s)
 PY
 mkdir -p "$TMP/demo-img"; cp -a ../demo/img/. "$TMP/demo-img/" 2>/dev/null || true
-rsync -az -e "$SSH" "$TMP/" "$DEST:www/kpricebook/"
+rsync -az -e "$SSH" "$TMP/" "$DEST:$KPRICEBOOK_DEMO_PUBLIC_DIR/"
 rm -rf "$TMP"
-# サーバー は送った直後に別のホストからファイルが見えないことがある（2026-12-01 に vendor の一部が見えず Fatal）。失敗したら少し待って1回だけやり直す
+# サーバーによっては、送った直後に別のホストからファイルが見えないことがある（2026-12-01 に vendor の一部が見えず Fatal）。失敗したら少し待って1回だけやり直す
 remote() {
 $SSH "$DEST" bash -s <<REMOTE
 set -e
-cd ~/kpricebook_demo_app
+cd ~/$KPRICEBOOK_DEMO_APP_DIR
 mkdir -p storage/logs storage/framework/sessions storage/framework/cache/data storage/framework/views bootstrap/cache
 if [ ! -f .env ]; then
   cat > .env <<ENV

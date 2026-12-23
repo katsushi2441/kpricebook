@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 BASE = 'https://proto.exbridge.jp/kpricebook'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 env = {}
-for l in open('/path/to/work/aixec/.env', encoding='utf-8'):
+for l in open(os.environ.get('KPRICEBOOK_ENV_FILE') or os.path.expanduser('~/.kpricebook-ssh.env'), encoding='utf-8'):
     if '=' in l and not l.startswith('#'):
         k, v = l.rstrip('\n').split('=', 1); env[k] = v.strip().strip('"').strip("'")
 OUT = os.path.join(ROOT, 'outputs', 'demo_screens'); os.makedirs(OUT, exist_ok=True)

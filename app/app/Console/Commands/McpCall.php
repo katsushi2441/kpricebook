@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 /**
  * MCP の SSH の入口（2026-11-28）。標準入力から JSON-RPC を1行ずつ読み、返事を1行ずつ書く。
- * 手元の mcp/kpricebook_mcp_ssh.php が、サーバー に SSH で入ってこのコマンドを動かす。
+ * 手元の mcp/kpricebook_mcp_ssh.php が、サーバーに SSH で入ってこのコマンドを動かす。
  * SSH に入れるのは当社だけなので、合言葉は要らない（SSH の鍵・パスワードで守られている）。
  */
 class McpCall extends Command
