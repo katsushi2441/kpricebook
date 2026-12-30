@@ -8,8 +8,11 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -72,10 +75,24 @@ class ProposalResource extends Resource
             ->recordActions([
                 Action::make('approve')->label('承認')->icon('heroicon-o-check')->color('success')
                     ->visible(fn (Proposal $r) => $r->status === 'draft')
-                    ->schema([TextInput::make('proposed_price')->label('売価（税抜）')->numeric()->default(fn (Proposal $r) => $r->proposed_price)])
+                    ->schema(fn (Proposal $record) => in_array($record->kind, Proposal::PRICED, true) ? [
+                        TextInput::make('proposed_price')->label('売価（税抜）')->integer()->minValue(1)->required()->live(onBlur: true)
+                            ->default($record->proposed_price)
+                            ->helperText(($min = $record->floorPrice()) !== null ? '利益率の下限の売価は '.number_format($min).'円（仕切・送料・利益率の下限から計算）' : '仕切が無いので、下限は計算できません')
+                            ->rule(fn (Get $get) => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
+                                if ($record->belowFloor((int) $value) && ! $get('below_ok')) {
+                                    $fail('利益率の下限（'.number_format($record->floorPrice()).'円）を下回ります。それでもこの値段にするときは、下の欄に印を付けてください');
+                                }
+                            }),
+                        Checkbox::make('below_ok')->label('利益率の下限を下回ることを確かめた')
+                            ->visible(fn (Get $get) => $record->belowFloor((int) $get('proposed_price'))),
+                    ] : [])
                     ->action(function (Proposal $record, array $data) {
-                        if (isset($data['proposed_price']) && $data['proposed_price'] !== '') {
-                            $record->proposed_price = (int) $data['proposed_price'];
+                        if (isset($data['proposed_price'])) {
+                            $record->changePrice((int) $data['proposed_price']);
+                            if ($record->belowFloor($record->proposed_price)) {
+                                $record->reason .= '（利益率の下限 '.number_format($record->floorPrice()).'円 を下回ることを確かめて承認）';
+                            }
                         }
                         self::decide($record, 'approved');
                     }),
@@ -85,7 +102,14 @@ class ProposalResource extends Resource
             ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('approve_all')->label('まとめて承認')->icon('heroicon-o-check')->color('success')->requiresConfirmation()
-                        ->action(fn (Collection $records) => $records->where('status', 'draft')->each(fn ($p) => self::decide($p, 'approved'))),
+                        ->action(function (Collection $records) {
+                            // 下限を下回る案（メーカーの設定を変えたあとの古い下書きなど）は、まとめては承認しない
+                            [$low, $ok] = $records->where('status', 'draft')->loadMissing('maker')->partition(fn (Proposal $p) => $p->belowFloor($p->proposed_price));
+                            $ok->each(fn ($p) => self::decide($p, 'approved'));
+                            $n = Notification::make()->title($ok->count().'件を承認しました');
+                            ($low->isEmpty() ? $n->success() : $n->warning()->persistent()
+                                ->body('利益率の下限を下回る '.$low->count().'件は下書きのままです。1件ずつ確かめてください: '.$low->take(5)->pluck('code')->implode('、').($low->count() > 5 ? ' ほか' : '')))->send();
+                        }),
                     BulkAction::make('reject_all')->label('まとめて見送り')->icon('heroicon-o-x-mark')->requiresConfirmation()
                         ->action(fn (Collection $records) => $records->where('status', 'draft')->each(fn ($p) => self::decide($p, 'rejected'))),
                 ]),

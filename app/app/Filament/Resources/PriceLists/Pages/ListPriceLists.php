@@ -29,7 +29,7 @@ class ListPriceLists extends ListRecords
                         ->storeFileNamesIn('orig_name')->maxSize(config('kpricebook.demo') ? 2048 : 51200)->required(),   // 公開デモは 2MB まで
                     TextInput::make('title')->label('価格表の名前')->placeholder('2025年11月 新価格リスト'),
                     DatePicker::make('effective_on')->label('適用日')->default(now()),
-                    TextInput::make('sheet')->label('シート（名前か番号・空なら1枚目）'),
+                    TextInput::make('sheet')->label('シート（名前か番号）')->helperText('空なら、見出しが見つかったシートのうち、行がいちばん多いものを使います'),
                     Section::make('列の見出し（自動で見つからないときだけ）')->collapsed()->columns(3)->schema([
                         TextInput::make('col_code')->label('品番'), TextInput::make('col_name')->label('品名'),
                         TextInput::make('col_list')->label('定価'), TextInput::make('col_class')->label('区分'),

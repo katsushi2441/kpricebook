@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\DB;
  *   duplicate    同じ品番の商品が通販サイトに2つ以上載っている（値段が違えば片方は古い）
  *   benchmark    他店の相場より高く、利益率の下限を守ったまま相場の1円下にできる
  * やり直すたびに、そのメーカーの点検の下書きは作り直す（承認・見送りにしたものは残す）。
+ * 同じ案は、見送りにしたもの・承認したもの・書き出したものは出さない。ただし書き出したあとに掲載を読み直しても
+ * まだ直っていないものは、反映し忘れなので、もう一度出す。
  */
 class Checker
 {
@@ -31,16 +33,32 @@ class Checker
         $p = new Pricer($maker);
         $items = $maker->currentItems();   // 価格表が複数あれば合わせる（同じ品番は新しい価格表の行）
         $index = $maker->listingIndex();   // 掲載とつなぐときは、照合用の型式があればそれで・無ければ品番で引く
-        $decided = Proposal::where('maker_id', $maker->id)->whereIn('status', ['approved', 'rejected', 'exported'])
-            ->get(['code', 'kind', 'proposed_price'])->mapWithKeys(fn ($x) => [$x->code.'|'.$x->kind.'|'.$x->proposed_price => true])->all();
+        $listings = Listing::where('maker_id', $maker->id)->get()->keyBy('code');
+        $rejected = $waiting = $exported = [];
+        foreach (Proposal::where('maker_id', $maker->id)->whereIn('status', ['approved', 'rejected', 'exported'])->orderBy('id')
+            ->get(['code', 'kind', 'status', 'proposed_price', 'exported_at']) as $x) {
+            $key = $x->code.'|'.$x->kind.'|'.$x->proposed_price;
+            match ($x->status) {
+                'rejected' => $rejected[$key] = true,
+                'approved' => $waiting[$x->code.'|'.$x->kind] = true,   // 値段を直して承認したものも、書き出すまでは同じ品番の案を出さない
+                'exported' => $exported[$key] = $x->exported_at,
+            };
+        }
         $out = [];
-        $add = function (array $r) use (&$out, $decided, $maker) {
-            if (isset($decided[$r['code'].'|'.$r['kind'].'|'.($r['proposed_price'] ?? '')])) {
-                return;   // 同じ案を承認・見送りにしてある
+        $add = function (array $r) use (&$out, $rejected, $waiting, $exported, $listings, $maker) {
+            $key = $r['code'].'|'.$r['kind'].'|'.($r['proposed_price'] ?? '');
+            if (isset($rejected[$key]) || isset($waiting[$r['code'].'|'.$r['kind']])) {
+                return;   // 同じ案を見送りにしてある・承認して書き出しを待っている
+            }
+            if (array_key_exists($key, $exported)) {
+                $seen = ($listings[$r['code']] ?? null)?->synced_at;
+                if (! $seen || ! $exported[$key] || $seen->lte($exported[$key])) {
+                    return;   // 書き出したあと、まだ掲載を読み直していない
+                }
+                $r['reason'] = '【反映し忘れの疑い】'.$exported[$key]->format('Y-m-d').' に書き出したが、そのあと読み直した掲載でも直っていない。'.$r['reason'];
             }
             $out[] = $r + ['maker_id' => $maker->id, 'status' => 'draft', 'created_by' => self::BY, 'created_at' => now(), 'updated_at' => now()];
         };
-        $listings = Listing::where('maker_id', $maker->id)->get()->keyBy('code');
         // 取り下げると決めて反映した品番（価格表に無い・重複を書き出し済み）は、価格表に残っていても「載せる」に出さない
         // （2026-12-01 RG-1 を公式で廃番として取り下げたのに、2025年11月の価格表に残っていて「未掲載」に出ていた）
         $retired = Proposal::where('maker_id', $maker->id)->whereIn('kind', ['discontinued', 'duplicate'])

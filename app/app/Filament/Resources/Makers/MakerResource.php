@@ -64,7 +64,7 @@ class MakerResource extends Resource
                 TextInput::make('min_margin')->label('利益率の下限')->numeric()->default(0.06)->helperText('他店に合わせて下げるときの下限。0.06 = 6%'),
             ]),
             Section::make('掛け率の区分')->description('価格表の「仕切区分」などの記号と掛け率')->schema([
-                Repeater::make('rateClasses')->label('')->relationship()->columns(3)->defaultItems(0)->addActionLabel('区分を足す')
+                Repeater::make('rateClasses')->label('掛け率の区分')->hiddenLabel()->relationship()->columns(3)->defaultItems(0)->addActionLabel('区分を足す')
                     ->schema([
                         TextInput::make('code')->label('区分')->required(),
                         TextInput::make('rate')->label('掛け率')->numeric()->required()->helperText('0.58 のように書く'),
