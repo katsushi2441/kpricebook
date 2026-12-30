@@ -16,7 +16,7 @@ rsync -a --exclude '.env' --exclude 'vendor' --exclude 'node_modules' --exclude 
   --exclude 'bootstrap/cache/*.php' --exclude 'CLAUDE.md' --exclude 'AGENTS.md' --exclude '.phpunit*' --exclude 'phpunit.xml' \
   "$ROOT/app/" "$KIT/app/"
 # storage の空のフォルダの .gitignore は残す（無いと Laravel が書き込めない）
-for d in storage/app/private storage/logs; do mkdir -p "$KIT/app/$d"; cp "$ROOT/app/$d/.gitignore" "$KIT/app/$d/" 2>/dev/null || true; done
+for d in storage/app/private storage/logs storage/framework/sessions storage/framework/views storage/framework/cache/data; do mkdir -p "$KIT/app/$d"; cp "$ROOT/app/$d/.gitignore" "$KIT/app/$d/"; done
 
 # 配布用に置き換える（メーカーを足したときの初期値・品番の例・作業メモ・サーバーの場所）。
 # 置き換えは形で探す（このファイルにも、元の値や仕入先の名前は書かない）。

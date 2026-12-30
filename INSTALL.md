@@ -12,6 +12,12 @@ Laravel 13 と Filament 5（どちらも MIT ライセンス）で作ってい�
 
 配布物の `app/` には、本番に必要な部品（vendor・画面の css と js）が入っています。composer は要りません。
 
+GitHub から取ったときは、部品が入っていません。先に `app/` の中で次を動かします（Composer 2 が要ります。画面の css と js も、ここで入ります）。
+
+```sh
+composer install --no-dev --optimize-autoloader
+```
+
 ## 1. 置く
 
 `app/` の中身を、公開フォルダの**外**に置きます（例: `~/kpricebook_app`）。
